@@ -1,6 +1,8 @@
 import { useMemo, useState, useEffect, Component, type ReactNode } from "react";
 import { Card, Metric, Text, BadgeDelta, Title, AreaChart, BarChart, LineChart, Flex } from "@tremor/react";
-import type { MetricsData, DailyTableRow } from "./lib/types";
+import type { MetricsData, DailyTableRow, Ticket } from "./lib/types";
+import { TicketList } from "./components/TicketList";
+import { TicketDetail } from "./components/TicketDetail";
 
 // ─── Error Boundary ───────────────────────────────────────────────
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: string | null }> {
@@ -89,6 +91,146 @@ function getDeltaType(pct: number, dir: string) {
   return pos ? (strong ? "decrease" : "moderateDecrease" as const) : (strong ? "increase" : "moderateIncrease" as const);
 }
 
+// ─── Mock Tickets Data ─────────────────────────────────────────────
+const mockTickets: Ticket[] = [
+  {
+    id: "TICK-001",
+    subject: "Unable to access premium features",
+    customerName: "John Smith",
+    customerEmail: "john.smith@example.com",
+    status: "open",
+    priority: "high",
+    category: "Billing",
+    createdAt: "2026-06-20T10:30:00Z",
+    updatedAt: "2026-06-20T14:15:00Z",
+    responses: [
+      {
+        id: "resp-1",
+        ticketId: "TICK-001",
+        author: "John Smith",
+        authorRole: "customer",
+        message: "I upgraded my plan yesterday but I still can't access the premium features. Can you help?",
+        createdAt: "2026-06-20T10:30:00Z",
+      },
+    ],
+  },
+  {
+    id: "TICK-002",
+    subject: "Data export not working",
+    customerName: "Sarah Johnson",
+    customerEmail: "sarah.j@company.com",
+    status: "in_progress",
+    priority: "medium",
+    category: "Technical",
+    createdAt: "2026-06-19T16:45:00Z",
+    updatedAt: "2026-06-20T09:20:00Z",
+    responses: [
+      {
+        id: "resp-2",
+        ticketId: "TICK-002",
+        author: "Sarah Johnson",
+        authorRole: "customer",
+        message: "When I try to export my data to CSV, the download never starts. I've tried multiple browsers.",
+        createdAt: "2026-06-19T16:45:00Z",
+      },
+      {
+        id: "resp-3",
+        ticketId: "TICK-002",
+        author: "Support Team",
+        authorRole: "seller",
+        message: "Thank you for reporting this issue. We're investigating the problem. Can you tell us which browser and version you're using?",
+        createdAt: "2026-06-19T18:00:00Z",
+      },
+      {
+        id: "resp-4",
+        ticketId: "TICK-002",
+        author: "Sarah Johnson",
+        authorRole: "customer",
+        message: "I'm using Chrome 125 on Windows 11.",
+        createdAt: "2026-06-20T09:20:00Z",
+      },
+    ],
+  },
+  {
+    id: "TICK-003",
+    subject: "Feature request: Dark mode",
+    customerName: "Mike Chen",
+    customerEmail: "m.chen@startup.io",
+    status: "open",
+    priority: "low",
+    category: "Feature Request",
+    createdAt: "2026-06-18T11:00:00Z",
+    updatedAt: "2026-06-18T11:00:00Z",
+    responses: [],
+  },
+  {
+    id: "TICK-004",
+    subject: "Billing discrepancy on invoice",
+    customerName: "Emma Wilson",
+    customerEmail: "emma.w@corp.com",
+    status: "resolved",
+    priority: "high",
+    category: "Billing",
+    createdAt: "2026-06-15T09:30:00Z",
+    updatedAt: "2026-06-17T14:00:00Z",
+    responses: [
+      {
+        id: "resp-5",
+        ticketId: "TICK-004",
+        author: "Emma Wilson",
+        authorRole: "customer",
+        message: "My last invoice shows $99 but I should only be paying $79 based on my plan.",
+        createdAt: "2026-06-15T09:30:00Z",
+      },
+      {
+        id: "resp-6",
+        ticketId: "TICK-004",
+        author: "Support Team",
+        authorRole: "seller",
+        message: "We've reviewed your account and found a billing error. We've issued a refund of $20. You should see it within 3-5 business days.",
+        createdAt: "2026-06-17T14:00:00Z",
+      },
+    ],
+  },
+  {
+    id: "TICK-005",
+    subject: "Integration with Slack not syncing",
+    customerName: "David Lee",
+    customerEmail: "david.lee@tech.co",
+    status: "open",
+    priority: "urgent",
+    category: "Technical",
+    createdAt: "2026-06-20T08:00:00Z",
+    updatedAt: "2026-06-20T12:30:00Z",
+    responses: [
+      {
+        id: "resp-7",
+        ticketId: "TICK-005",
+        author: "David Lee",
+        authorRole: "customer",
+        message: "Our team relies on Slack notifications for critical alerts. The integration stopped working this morning and we're missing important updates. This is urgent!",
+        createdAt: "2026-06-20T08:00:00Z",
+      },
+      {
+        id: "resp-8",
+        ticketId: "TICK-005",
+        author: "Support Team",
+        authorRole: "seller",
+        message: "We understand the urgency. Our engineering team is already investigating. We'll update you within the hour.",
+        createdAt: "2026-06-20T08:15:00Z",
+      },
+      {
+        id: "resp-9",
+        ticketId: "TICK-005",
+        author: "David Lee",
+        authorRole: "customer",
+        message: "Any update on this? Our operations are being affected.",
+        createdAt: "2026-06-20T12:30:00Z",
+      },
+    ],
+  },
+];
+
 // ─── App ──────────────────────────────────────────────────────────
 function Dashboard() {
   const [data, setData] = useState<MetricsData | null>(null);
@@ -98,6 +240,9 @@ function Dashboard() {
   const [dateRange, setDateRange] = useState({ from: "", to: "" });
   const [rangeInit, setRangeInit] = useState(false);
   const [page, setPage] = useState(0);
+  const [currentView, setCurrentView] = useState<"dashboard" | "tickets">("dashboard");
+  const [tickets, setTickets] = useState<Ticket[]>(mockTickets);
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
   useEffect(() => {
     loadMetrics().then(setData).catch((e) => setError(e.message)).finally(() => setLoading(false));
@@ -113,6 +258,18 @@ function Dashboard() {
       }
     }
   }, [data, datasetKey, rangeInit]);
+
+  const handleUpdateTicket = (updatedTicket: Ticket) => {
+    setTickets((prev) =>
+      prev.map((t) => (t.id === updatedTicket.id ? updatedTicket : t))
+    );
+    setSelectedTicket(updatedTicket);
+  };
+
+  const handleSelectTicket = (ticket: Ticket) => {
+    setSelectedTicket(ticket);
+    setCurrentView("tickets");
+  };
 
   const datasets = useMemo(() => data ? Object.keys(data) : [], [data]);
   const rows = useMemo(() => data ? filterRows(data, datasetKey, dateRange.from, dateRange.to) : [], [data, datasetKey, dateRange.from, dateRange.to]);
@@ -187,6 +344,46 @@ function Dashboard() {
     );
   }
 
+  // Tickets view
+  if (currentView === "tickets") {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <header className="border-b border-gray-200 bg-white px-6 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">Kernabase Dashboard</h1>
+              <p className="text-sm text-gray-500">Support Tickets Management</p>
+            </div>
+            <div className="flex items-center gap-4">
+              <button
+                onClick={() => {
+                  setCurrentView("dashboard");
+                  setSelectedTicket(null);
+                }}
+                className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+              >
+                ← Back to Dashboard
+              </button>
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-7xl px-6 py-8">
+          {selectedTicket ? (
+            <TicketDetail
+              ticket={selectedTicket}
+              onBack={() => setSelectedTicket(null)}
+              onUpdateTicket={handleUpdateTicket}
+            />
+          ) : (
+            <TicketList tickets={tickets} onSelectTicket={handleSelectTicket} />
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  // Dashboard view
+
   const chartTraffic = rows.map((r) => ({ date: r.date, Traffic: r.traffic, Leads: r.leads_created }));
   const chartDeals = rows.map((r) => ({ date: r.date, "Deals Won": r.deals_won, "Deals Lost": r.deals_lost, "Deals Created": r.deals_created }));
   const chartPerf = rows.map((r) => ({ date: r.date, "Response (min)": r.avg_response_time_min, "Cycle (days)": r.avg_deal_cycle_days, "Resolution (hrs)": r.support_avg_resolution_hours }));
@@ -207,6 +404,17 @@ function Dashboard() {
             <p className="text-sm text-gray-500">{meta?.start_date} to {meta?.end_date} | {meta?.days} days</p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
+            <button
+              onClick={() => setCurrentView("tickets")}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 flex items-center gap-2"
+            >
+              <span>Support Tickets</span>
+              {tickets.filter((t) => t.status === "open").length > 0 && (
+                <span className="inline-flex items-center justify-center rounded-full bg-white px-2 py-0.5 text-xs font-bold text-blue-600">
+                  {tickets.filter((t) => t.status === "open").length}
+                </span>
+              )}
+            </button>
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-gray-600">Dataset:</span>
               <select value={datasetKey} onChange={(e) => handleDatasetChange(e.target.value)} className="rounded-md border-gray-300 text-sm">

@@ -58,3 +58,28 @@ export interface DailyTableRow {
   support_tickets_opened: number;
   support_avg_resolution_hours: number;
 }
+
+export interface TicketResponse {
+  id: string;
+  ticketId: string;
+  author: string;
+  authorRole: 'customer' | 'seller';
+  message: string;
+  createdAt: string;
+}
+
+export type TicketStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
+export type TicketPriority = 'low' | 'medium' | 'high' | 'urgent';
+
+export interface Ticket {
+  id: string;
+  subject: string;
+  customerName: string;
+  customerEmail: string;
+  status: TicketStatus;
+  priority: TicketPriority;
+  category: string;
+  createdAt: string;
+  updatedAt: string;
+  responses: TicketResponse[];
+}
